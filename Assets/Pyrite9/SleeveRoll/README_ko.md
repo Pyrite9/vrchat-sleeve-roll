@@ -1,6 +1,6 @@
 # Pyrite9 Sleeve Roll
 
-버전 0.1.3 (2026-11-15)
+버전 0.1.5 (2026-12-06)
 
 VRChat 아바타용 소매 걷기 기믹입니다. 프리팹을 아바타에 넣고 소매 달린 옷을 고르기만 하면, 빌드할 때 그 옷의 메시로 "걷힌 소매" 모양을 계산해 넣습니다.
 Expression Menu 토글을 켜면 양 소매가 걷혀 올라가고, 남에게도 그대로 보입니다. 이 패키지에는 셰이프키도 메시 데이터도 들어 있지 않습니다. 모양은 빌드할 때 내가 가진 옷으로 만들어집니다.
@@ -21,13 +21,16 @@ English: `README_en.md` / 日本語: `README_jp.md` / 이용 규약: `LICENSE.tx
 
 ## 필요한 것
 
-- Unity 2022.3(VRChat)
-- VRChat SDK – Avatars 3.10 이상
-- Modular Avatar
-- NDMF(Non-Destructive Modular Framework)
+| 패키지 | 최소 버전 | 확인한 버전 |
+|---|---|---|
+| Unity | 2022.3 | 2022.3.22f1 |
+| VRChat SDK – Avatars | 3.10.5 | 3.10.5 |
+| Modular Avatar | 1.17.1 | 1.17.1 · 1.18.7 |
+| NDMF (Non-Destructive Modular Framework) | 1.13.1 | 1.13.1 · 1.14.8 |
 
-확인한 환경: Unity 2022.3.22f1, VRChat SDK Avatars 3.10.5, Modular Avatar 1.18.7, NDMF 1.14.8.
-이보다 오래된 버전과 프리뷰 버전(alpha·beta)은 확인하지 않았습니다.
+최소 버전은 실제로 확인한 가장 낮은 버전입니다. 이보다 오래된 버전과 프리뷰 버전(alpha·beta)은 확인하지 않았습니다.
+
+Sleeve Roll 컴포넌트가 "Missing"·"Script None"으로 보이면 먼저 NDMF와 Modular Avatar를 업데이트해 주세요.
 
 - 휴머노이드 아바타만(팔꿈치·손목 위치를 Humanoid 본으로 찾습니다).
 - 시험한 옷: Salt 기본 후드, Kipfel 셔츠, Milfy 카디건, Kaguya 카디건과 세일러 셔츠 겹쳐 입기. **PC에서 확인했습니다.** Android / Quest 판은 확인하지 않았습니다. 겹쳐 입기는 이 한 조합으로 확인했습니다.
@@ -63,7 +66,7 @@ English: `README_en.md` / 日本語: `README_jp.md` / 이용 규약: `LICENSE.tx
 | `소매 걷기` | 켜면 양 소매가 걷히고, 끄면 내려옵니다(남에게도 보임, 기본 꺼짐, 기본 설정에선 저장 안 함) |
 
 메뉴 이름은 메뉴 언어에 따라 `Sleeve Roll` / `袖まくり` / `소매 걷기`이고, 인스펙터 **메뉴 이름**으로 바꿀 수 있습니다.
-- **설치 위치**: 토글을 넣을 메뉴. 비우면 루트(기본). 바로 밑 **아바타 메뉴**에 이 아바타의 Expression Menu가 트리로 나오니, 넣을 메뉴를 누르면 됩니다(메뉴 이름을 몰라도 됩니다). 오른쪽 숫자는 그 메뉴의 항목 수이고, 8/8인 메뉴에 넣으면 Modular Avatar가 끝의 'More'로 옮깁니다. 메뉴 에셋을 칸에 끌어다 놓아도 됩니다. 아바타 메뉴에 없는 메뉴를 고르면 토글이 안 들어갑니다 — 인스펙터와 **마지막 빌드**에 경고가 나옵니다.
+- **설치 위치**: 토글을 넣을 메뉴. 비우면 루트(기본). 바로 밑 **아바타 메뉴**에 이 아바타의 Expression Menu가 트리로 나오니, 넣을 메뉴를 누르면 됩니다(메뉴 이름을 몰라도 됩니다). 오른쪽 숫자는 그 메뉴의 항목 수이고, 8/8인 메뉴에 넣으면 Modular Avatar가 끝의 'More'로 옮깁니다. 메뉴 에셋을 칸에 끌어다 놓아도 됩니다. Modular Avatar의 MA Menu Item(Type Sub Menu, 하위 메뉴 출처 '자식 오브젝트')으로 만든 폴더도 트리에 'MA' 표시로 나와서 똑같이 눌러 고를 수 있습니다 — 빌드 때 그 폴더의 마지막 항목으로 토글이 들어갑니다. 아바타 메뉴에 없는 메뉴를 고르면 토글이 안 들어갑니다 — 인스펙터와 **마지막 빌드**에 경고가 나옵니다.
 - **저장**: 켜면 재입장이나 아바타를 바꾼 뒤에도 토글 상태(걷음·내림)를 유지합니다. 기본 꺼짐(매번 내린 상태로 시작).
 - **마지막 빌드**에 토글이 실제로 들어간 자리(예: `루트 / Kemono`)와 저장 여부가 나옵니다.
 
@@ -75,7 +78,7 @@ English: `README_en.md` / 日本語: `README_jp.md` / 이용 규약: `LICENSE.tx
 
 - 파라미터 `Pyrite9/SleeveRoll/Hold`는 **빌드 때 만들어집니다**. 그래서 빌드 전 아바타의 Expression Parameters에는 없습니다. VRChat SDK Expressions Menu의 파라미터 칸(드롭다운)은 Expression Parameters 에셋에 있는 이름만 보여 주므로, 검색해도 안 나옵니다.
 - **VRChat 표준 방법:** 아바타 Expression Parameters에 `Pyrite9/SleeveRoll/Hold`를 직접 추가합니다 — Type **Bool**, Default 0, **Saved**(저장하려면), **Synced** 켬. 그다음 메뉴에 Toggle을 만들어 Parameter로 이 이름을 고르고 **Value를 1**로 합니다. 빌드 때 Sleeve Roll의 선언과 하나로 합쳐지므로 동기화 비트는 늘지 않습니다(1 bit 그대로).
-- **Modular Avatar 방법:** MA Menu Item(Type Toggle)의 파라미터 칸에 `Pyrite9/SleeveRoll/Hold`를 직접 입력하고 Value를 1로 합니다. 저장하려면 같은 오브젝트에 **MA Parameters**를 붙이고 같은 이름을 **Bool**·동기화·**저장(Saved)**으로 선언합니다.
+- **Modular Avatar 방법:** 먼저 인스펙터의 **메뉴**를 끕니다(켜 두면 토글이 두 개가 됩니다). MA Menu Item(Type Toggle)을 만들고 파라미터 칸에 `Pyrite9/SleeveRoll/Hold`를 직접 입력한 뒤 Value를 1로 합니다. MA로 만든 메뉴에 넣으려면 그 MA Menu Item을 넣을 폴더(Type Sub Menu인 MA Menu Item)의 자식 오브젝트로 둡니다. 저장하려면 인스펙터의 **저장**을 켜기만 하면 됩니다(메뉴를 꺼도 적용). 직접 선언하려면 같은 오브젝트에 **MA Parameters**를 붙이고 같은 이름을 **Bool**·동기화·**저장(Saved)**으로 선언합니다. MA 폴더에 넣는 게 목적이면 직접 만들지 않아도 **설치 위치** 트리에서 그 폴더를 고를 수 있습니다.
 - **MA Menu Item의 '저장(Saved)'만 켜면 저장되지 않습니다.** 저장은 파라미터 선언(MA Parameters, 또는 Expression Parameters의 Saved)이 정합니다.
 - 선언 중 하나라도 저장이면 저장됩니다. Expression Parameters에 Saved를 켜고 추가해 두었다면 인스펙터 **저장**을 꺼도 저장됩니다.
 - **0.1.0에서 토글을 직접 만든 분:** 0.1.1로 업데이트하고 인스펙터 **메뉴**를 켠 채로 쓴다면, 직접 만든 토글은 지워 주세요(같은 토글이 두 개가 됩니다).
@@ -85,8 +88,8 @@ English: `README_en.md` / 日本語: `README_jp.md` / 이용 규약: `LICENSE.tx
 | 항목 | 늘어나는 것 |
 |---|---|
 | BlendShape | 옷에 2(`SleeveUp_L`·`SleeveUp_R`), 옷 밑 팔을 shrink한 몸 메시에 2(`SleeveRoll_Unhide_L/R` — shrink가 있을 때만). 옷 토글 등 애니메이션이 그 shrink를 켜고 끄는 아바타는(빌드 때 0인 shrink도) 그런 shrink 셰이프마다 2(`SleeveRoll_Unhide_L/R__<셰이프 이름>`) — 고정된 shrink와 섞여 있으면 둘 다 |
-| 본 | 2(손목 보조 본 `SleeveRoll_Wrist_L/R`). 옷에 따라 더 늘어남: 유지하는 소매 PhysBone이 있으면 옷이 실린 본과 그 위로 체인 시작 본까지 본마다 1(`SleeveRoll_Shadow_…`), 걷히는 정점에 손가락 웨이트가 있는 옷은 손에서 그 손가락 본까지 본마다 1(`SleeveRoll_Shadow_…`), 소매가 따로 움직이는 본(위팔 밑 PhysBone 소매 등)에도 웨이트된 옷은 그 본마다 1(`SleeveRoll_Follow_…`) |
-| Constraint | VRC Rotation Constraint 2(손목 보조 본), `SleeveRoll_Shadow_…` 본마다 VRC Rotation Constraint 1, `SleeveRoll_Follow_…` 본마다 VRC Parent Constraint 1 |
+| 본 | 2(손목 보조 본 `SleeveRoll_Wrist_L/R`). 옷에 따라 더 늘어남: 유지하는 소매 PhysBone이 있으면 옷이 실린 본과 그 위로 체인 시작 본까지 본마다 1(`SleeveRoll_Shadow_…`), 걷히는 정점에 손가락 웨이트가 있는 옷은 손에서 그 손가락 본까지 본마다 1(`SleeveRoll_Shadow_…`), 소매가 따로 움직이는 본(위팔 밑 PhysBone 소매 등)에도 웨이트된 옷은 그 본마다 1(`SleeveRoll_Follow_…`), 걷힌 소맷단이 올라간 자리의 팔뚝 피부가 트위스트 본 등에도 웨이트된 몸은 웨이트를 옮긴 본 짝마다 1(`SleeveRoll_Share_…`) |
+| Constraint | VRC Rotation Constraint 2(손목 보조 본), `SleeveRoll_Shadow_…` 본마다 VRC Rotation Constraint 1, `SleeveRoll_Follow_…`·`SleeveRoll_Share_…` 본마다 VRC Parent Constraint 1 |
 | FX 레이어 | 1, 애니메이션이 켜고 끄는 shrink가 있을 때만 +1(`Sleeve Roll Unhide`) |
 | 동기화 파라미터 | 1 bit(아바타의 Sleeve Roll 전부 공통) |
 | 메뉴 아이콘 | 텍스처 1장, 256×256(메뉴 토글을 쓸 때만) |
@@ -137,6 +140,7 @@ Console 경고는 영어로 나옵니다. 인스펙터 **마지막 빌드**에�
 | `FX: no curve for '…' on … found — its share of the restored arm stays on while rolled` | 이 shrink 셰이프를 바꾸는 애니메이션이 빌드 도중에는 있었는데 최종 FX에는 없습니다(다른 빌드 도구가 옮기거나 이름을 바꿈?). 소매는 걷히지만 이 shrink 해제가 그 토글을 따라가지 않습니다. 빌드 로그를 보내 주세요(아래 "문의"). |
 | `Sleeve Roll stopped on an internal error — the sleeves may be left half set up` | 이 아바타에서 Sleeve Roll 버그가 났습니다. 소매가 제대로 안 걷힐 수 있습니다. `Logs/Pyrite9_SleeveRoll_build.txt`(EXCEPTION 줄)를 보내 주세요(아래 "문의"). |
 | `the menu toggle is not in the built Expression Menu — Install to (…) is not a menu of this avatar` | **설치 위치** 메뉴가 이 아바타의 메뉴가 아닙니다. 비우거나(루트) 아바타 Expression Menu의 하위 메뉴를 고르세요. |
+| `Install to (…) is not an MA Menu Item submenu — the root used`(`is gone`·`is not in this avatar`·`— the menu … used` 등도) | **설치 위치**로 고른 MA 폴더를 쓸 수 없어 토글을 루트(또는 설치 위치 메뉴)에 넣었습니다. **아바타 메뉴**에서 다시 고르세요. |
 | `N controls in the Expression Menu drive 'Pyrite9/SleeveRoll/Hold' — one is enough` | 메뉴에 같은 소매 스위치가 두 개 이상 있습니다(0.1.0 때 직접 만든 토글이 남아 있는 등). 직접 만든 토글을 지우거나, **메뉴**를 끄고 직접 만든 것만 남기세요. |
 | 걷힌 천에 피부가 비침 | **걷힌 소매 모양 > 피부와 간격**을 올리세요. |
 | 걷힌 소매가 너무 두껍거나 얇음 | **소매 굵기**를 조절하세요(왼쪽 끝이면 팔에 딱 붙음). |
@@ -164,6 +168,7 @@ Console 경고는 영어로 나옵니다. 인스펙터 **마지막 빌드**에�
 
 ## 변경 기록
 
+- **0.1.5** (2026-12-06): NDMF 1.13(1.14 이전) 프로젝트에 0.1.3을 넣으면 스크립트 컴파일이 실패해 Sleeve Roll 컴포넌트가 Script None이 되던 문제를 고쳤습니다. 필요한 것을 표로 바꾸고, 최소 버전을 실제로 확인한 가장 낮은 버전으로 적었습니다(VRChat SDK 3.10.5·Modular Avatar 1.17.1·NDMF 1.13.1). 팔뚝 피부가 트위스트 본(손을 돌리면 반쯤 따라 도는 본)에도 웨이트된 아바타에서, 걷은 채 손을 돌리거나 손목을 꺾으면 걷힌 소맷단이 팔뚝과 따로 놀아 처지거나 솟던 문제를 고쳤습니다 — 걷힌 소맷단이 걷혀 올라간 자리의 피부와 같은 비율로 본을 따라갑니다(본 `SleeveRoll_Share_…`와 VRC Parent Constraint가 늘어납니다). 내린 소매는 그대로입니다. 위팔·아래팔을 같은 자리에서 Constraint로 그대로 따라가는 사본 본(옷 변환 도구가 만든 본 등)을 몸으로 봅니다 — 전에는 그 본에도 웨이트된 옷에서 사본 본을 따로 움직이는 본으로 잘못 보았습니다. 빌드 로그에 따로 움직이는 본마다 그 이유(PhysBone 루트나 Constraint 소스)와, 몸 사본으로 본 본이 나옵니다. 소매 밑 팔뚝을 셰이프키로 숨기는 몸에서도 똑같이 따라갑니다 — 전에는 걷힌 소맷단 일부가 빠지고 나머지도 어긋난 비율로 따라갔습니다. **설치 위치**에서 Modular Avatar의 MA Menu Item(Type Sub Menu, 하위 메뉴 출처 '자식 오브젝트')으로 만든 폴더도 고를 수 있게 했습니다 — 아바타 메뉴 트리에 'MA' 표시로 나오고, 누르면 빌드 때 그 폴더의 마지막 항목으로 토글이 들어갑니다. 고른 폴더가 없어졌거나 아바타 밖·EditorOnly 밑 등이라 쓸 수 없으면 인스펙터와 빌드에서 경고하고 토글은 루트에 들어갑니다. README '메뉴를 직접 만들 때'의 Modular Avatar 방법에 **메뉴**를 끄라는 것, 폴더의 자식으로 두라는 것, **저장**은 메뉴를 꺼도 적용된다는 것을 넣었습니다. 인스펙터 공통 부분(머리·마지막 빌드·변경 기록·아바타 메뉴 트리)과 빌드 로그·마지막 빌드 기록을 Pyrite9의 다른 기믹과 같은 코드로 바꿨습니다: 설치 위치 경고와 빌드 로그의 메뉴 줄 문구가 조금 달라졌고, 꺼 둔 MA Menu Installer도 Modular Avatar가 메뉴를 넣으므로 아바타 메뉴 트리에 나옵니다.
 - **0.1.3** (2026-11-15): 걷을 수 있는 옷이 늘었습니다. Modular Avatar가 합치지 않고 남긴 옷 본, 아래팔 밑의 본(트위스트 본, 옷 변환 도구가 남긴 본), 손 본 밑의 손 사본 본에만 웨이트된 옷도 걷히고 손목 보조 본이 붙습니다 — 전에는 `the garment is not weighted to the forearm bone`으로 실패하거나 손목을 꺾으면 걷힌 소맷단이 팔에서 떨어졌습니다. 소매가 따로 움직이는 본(위팔 밑 PhysBone 소매 등)에도 웨이트된 옷에서 걷힌 소맷단이 처지거나 덜 걷히던 문제를 고쳤습니다. 걷은 모양을 켜 둔 셰이프키까지 반영한 입은 모양으로 계산하고, 그 셰이프키를 애니메이션이 바꾸면 경고합니다. 소매를 걷은 채 옷을 메뉴로 끄면 팔뚝이 부풀던 문제를 고쳤습니다 — shrink 해제가 shrink 값을 따라갑니다. 이런 아바타는 셰이프 이름이 `SleeveRoll_Unhide_L/R__<셰이프 이름>`이 되고 FX 레이어가 하나 늘며, 옷을 끄는 순간 한 프레임 어긋날 수 있습니다. 걷는 동안 손톱·손 셰이프키가 기본으로 돌아가던 문제, 손 본 스케일을 바꾼 아바타에서 내린 소매가 달라지던 문제, 엄지를 굽히면 내린 소맷단이 안 따라오던 문제를 고쳤습니다. 팔뚝 피부가 손목 근처에만 있는 몸 메시는 실패 대신 피부가 있는 데까지 걷고 경고하며, 팔뚝 피부 웨이트가 트위스트 본에 실린 몸에서 소매가 거의 안 걷히던 문제를 고쳤습니다. 실패하면 빌드 로그에 진단 줄(`diag:`)이 나오고, 인스펙터 경고 밑 안내를 늘렸습니다. 셰이프키로 shrink한 안쪽 옷 위에 입는 바깥 옷(블레이저 등)을 바깥 옷만 골라 걷을 수 있습니다 — 안쪽 옷은 걷힌 소매가 내준 자리까지만 풉니다. 빌드 때 0이어도 FX 애니메이션(옷 토글 등)이 켜는 팔뚝 shrink를 걷는 동안 해제합니다 — 옷을 끈 채 업로드한 아바타도 걷힌 소매 안에 가는 팔이 안 보입니다. 그 밖에 고친 것: 다른 아바타에서 복사해 온 Sleeve Roll이 원래 아바타의 옷을 가리키면 빌드가 그 옷의 메시를 바꾸던 문제(이제 건너뛰고 경고합니다), 본 목록이 바인드 포즈보다 긴 메시가 아바타에 있으면 Sleeve Roll이 내부 오류로 도중에 멈춰 소매가 반쯤 설정된 채 경고 없이 빌드되던 문제, Roll To(소맷단 위치)를 소매 끝 바로 위에 두고(조금만 걷기, 짧은 소매) Start At(움직임 시작)을 그 가까이 두면 소매가 걷히지 않고 손 쪽으로 늘어나던 문제. 걷은 모양 계산이 깨지면(NaN, 팔에서 날아가는 정점) 그 쪽 소매만 걷지 않고 경고하며, 빌드 중 내부 오류도 경고로 남깁니다. 알려진 한계: Sleeve Roll보다 늦게 FX를 만드는 도구(VRCFury 등)의 옷 토글은 shrink 해제가 따라가지 못하고, FX가 팔을 가늘게 하려고 켜는 몸 셰이프도 걷는 동안 걷힌 자리에서 풀리며, 걷는 동안의 shrink 해제는 어느 옷이 그 shrink를 켰는지 구별하지 않아 다른 옷을 입고 걷기를 켜면 팔이 그 옷 소매를 뚫고 나올 수 있습니다(문제 해결 표 참고).
 - **0.1.2** (2026-11-09): 좌우 소매 PhysBone을 한 오브젝트에 같이 단 옷에서 한쪽 소매만 안 걷히던 문제(**마지막 빌드**에 `a second PhysBone on one object`)를 고쳤습니다. 소매 PhysBone이 다른 PhysBone 안에서 시작하거나, 두 PhysBone이 시작 본을 나눠 쓰거나, 소매 PhysBone이 Ignore Transforms로 본 일부를 빼 둔 옷에서, 걷은 소매 전체가 멈추고 내린 소매는 Sleeve Roll이 없을 때와 같이 흔들립니다(전에는 걷어도 일부가 흔들리거나 소맷단이 손목을 따라갔습니다). 두 PhysBone이 같은 본을 움직이면 빌드에서 알려 줍니다. 미리 보기 설명에, 빌드 때 입혀지는 옷의 PhysBone 판정은 빌드에서 정해진다는 것을 적었습니다. 그 밖의 옷은 빌드되는 아바타가 0.1.1과 같습니다.
 - **0.1.1** (2026-11-08): 인스펙터 **메뉴**에 **설치 위치**(토글을 넣을 하위 메뉴, 비우면 루트. 아바타 메뉴를 트리로 보여 주고 눌러서 고릅니다)와 **저장**(재입장·아바타 변경 뒤에도 토글 상태 유지, 기본 꺼짐)을 넣었습니다. **마지막 빌드**에 토글 자리와 저장 여부가 나오고, 설치 위치가 아바타 메뉴에 없으면 인스펙터와 빌드에서 경고합니다. 같은 파라미터 토글이 메뉴에 두 개 이상이어도 빌드에서 경고합니다. README에 '메뉴를 직접 만들 때'를 넣었습니다. 기본 설정 그대로면 빌드되는 아바타는 0.1.0과 같습니다.

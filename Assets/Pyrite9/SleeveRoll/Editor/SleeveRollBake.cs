@@ -64,7 +64,9 @@ namespace Pyrite9.Sleeve
         internal sealed class FollowShadow
         {
             public Transform shadow, bone;
-            public bool left;
+            /// <summary>걷음에서 붙는 본 — 따라가기 그림자는 아래팔, 피부 몫 그림자(0.1.4-beta1, MatchSkin)는 그 자리 피부가 따르는 본(아래팔·트위스트 등)</summary>
+            public Transform parent;
+            public bool left, share;
             public string from;   // 쉬는 값을 정한 옷
             public Quaternion upRot;
             public Vector3 upPos, scale;
@@ -73,7 +75,7 @@ namespace Pyrite9.Sleeve
             public bool ScaleCurve => !Near(downScale, scale, 1e-4f);
         }
         internal readonly List<FollowShadow> followShadows = new List<FollowShadow>();
-        readonly Dictionary<(Transform, bool), FollowShadow> followOf = new Dictionary<(Transform, bool), FollowShadow>();
+        readonly Dictionary<(Transform, Transform, bool, bool), FollowShadow> followOf = new Dictionary<(Transform, Transform, bool, bool), FollowShadow>();
         readonly HashSet<(string, bool, Transform)> followWarned = new HashSet<(string, bool, Transform)>();
 
         /// <summary>
@@ -184,7 +186,40 @@ namespace Pyrite9.Sleeve
                 ScaleProxies();   // 체인을 대리 본 밑으로 옮기기 전에 — SetParent가 체인의 월드 스케일을 지킨다
                 pb.Reparent();
                 Follow(jobs);     // 대리 본·손가락 그림자·체인 그림자로 옮긴 뒤의 본 목록에서 — 그것들은 아래팔 밑이라 겹치지 않는다
+                MatchSkin(jobs);  // 그 뒤 — 만든 칸(대리 본·그림자)은 걷음에서 아래팔에 고정되는 몫으로 센다
             }
+        }
+
+        // 걷힌 소맷단이 걷힌 자리 피부와 같이 움직이게(0.1.4-beta1, 문의 10-115 → docs 10-116). 실제 빌드만 — 걷음 상태 웨이트만 바뀌고 내림은 그대로
+        void MatchSkin(List<Job> jobs)
+        {
+            HashSet<string> animated = null;
+            HashSet<Transform> moving = null, held = null;
+            foreach (var j in jobs)
+                foreach (var r in j.reports)
+                {
+                    if (j.mesh == null || !SrSide.On(j.c, r.left) || !r.ok || r.roll == null) continue;
+                    if (animated == null) { animated = SleeveRollPb.AnimatedPaths(root); moving = cache.Moving(animator); held = Held(); }
+                    var res = SleeveRollShape.MatchSkin(j.cloth, j.mesh, cache, animator, r.left, r.roll, cover[r.left ? 0 : 1], j.bodies,
+                        b => held.Contains(b) || animated.Contains("T|" + UnityEditor.AnimationUtility.CalculateTransformPath(b, root.transform)),
+                        b => moving.Contains(b) || pb.Keep.Contains(b),
+                        (b, parent, m) => FollowShadowFor(j.cloth.name, r.left, b, parent, m, true));
+                    if (res == null) continue;
+                    var tail = (res.rounded > 0 ? $"; {res.rounded} rounded to whole bones for the 4-bone limit" + (res.kept > 0 ? $" ({res.kept} of them left as they are)" : "") : "")
+                               + (res.skipped > 0 ? $"; {res.skipped} left as they are (no skin sampled there)" : "");
+                    log.AppendLine($"  {j.cloth.name} {SrSide.Letter(r.left)}: {res.vertices} rolled vertices take the skin's share where they roll to ({string.Join(", ", res.moves.Select(kv => $"{kv.Key} ×{kv.Value}"))}){tail}");
+                }
+        }
+
+        // 켜진 Constraint가 움직이는 본(VRC는 Target Transform) — 애니메이션과 함께 "아래팔과 따로 도는 본"
+        HashSet<Transform> Held()
+        {
+            var set = new HashSet<Transform>();
+            foreach (var c in root.GetComponentsInChildren<VRC.Dynamics.VRCConstraintBase>(true))
+                if (c.enabled && c.IsActive) set.Add(c.TargetTransform != null ? c.TargetTransform : c.transform);
+            foreach (var c in root.GetComponentsInChildren<UnityEngine.Animations.IConstraint>(true))
+                if (((Behaviour)c).enabled && c.constraintActive) set.Add(((Component)c).transform);
+            return set;
         }
 
         // 따라가기 그림자(0.1.3-beta4): 걷히는 정점에 웨이트가 있는, 아래팔에 대해 움직이는 본 → 그 웨이트만 아래팔 밑 그림자로. 실제 빌드만, 대리 본 설정과 무관
@@ -195,7 +230,11 @@ namespace Pyrite9.Sleeve
                 foreach (var r in j.reports)
                 {
                     if (j.mesh == null || !SrSide.On(j.c, r.left) || !r.ok || r.roll == null) continue;
-                    if (moving == null) moving = cache.Moving(animator);   // 셰이프 계산이 쓴 것과 같은 집합(셰이프 전에 구해 둠, 0.1.3-beta5)
+                    if (moving == null)
+                    {
+                        moving = cache.Moving(animator);   // 셰이프 계산이 쓴 것과 같은 집합(셰이프 전에 구해 둠, 0.1.3-beta5)
+                        foreach (var line in cache.bodyCopies) log.AppendLine("  " + line);   // 몸 사본으로 보고 뺀 본(0.1.4-beta1, 10-116)
+                    }
                     if (moving.Count == 0) return;
                     FollowSide(j, r, moving);
                 }
@@ -231,23 +270,27 @@ namespace Pyrite9.Sleeve
             for (int i = 0; i < bones.Length; i++)
             {
                 if (!hit[i]) continue;
-                slotTo[i] = FollowShadowFor(j.cloth.name, r.left, bones[i], lower, bpLower * bp[i].inverse);
+                slotTo[i] = FollowShadowFor(j.cloth.name, r.left, bones[i], lower, bpLower * bp[i].inverse, false);
                 names.Add(bones[i].name);
             }
             int moved = SleeveRollShape.MoveToFollow(j.cloth, j.mesh, r.roll, slotTo);
             log.AppendLine($"  {j.cloth.name} {SrSide.Letter(r.left)}: {moved} rolled vertices follow the forearm off bones that move on their own ({string.Join(", ", names)})");
+            // 왜 움직이는 본인가 — 본마다 한 줄(0.1.4-beta1, 10-116)
+            for (int i = 0; i < bones.Length; i++)
+                if (hit[i]) log.AppendLine($"  {j.cloth.name} {SrSide.Letter(r.left)}: {bones[i].name} moves on its own — {(cache.movingWhy.TryGetValue(bones[i], out var why) ? why : "?")}");
         }
 
         /// <summary>
-        /// 본 b의 따라가기 그림자 — 아바타에 쪽·본마다 하나. 쉬는 값 = L(아래팔 바인드 · b 바인드⁻¹)의 위치·회전, 걷음 localScale = L 스케일,
-        /// 내림 localScale = 지금 b의 아래팔 기준 스케일(다를 때만 곡선 — 같으면 전과 같은 출력). 다른 옷의 L이 다르면 처음 옷을 따르고 WARN
+        /// 본 b의 따라가기 그림자 — 아바타에 쪽·본·붙는 본마다 하나. 쉬는 값 = L(붙는 본 바인드 · b 바인드⁻¹)의 위치·회전, 걷음 localScale = L 스케일,
+        /// 내림 localScale = 지금 b의 붙는 본 기준 스케일(다를 때만 곡선 — 같으면 전과 같은 출력). 다른 옷의 L이 다르면 처음 옷을 따르고 WARN.
+        /// lower = 붙는 본 — 따라가기는 아래팔, 피부 몫(share, 0.1.4-beta1 MatchSkin)은 그 자리 피부가 따르는 본
         /// </summary>
-        Transform FollowShadowFor(string cloth, bool left, Transform b, Transform lower, Matrix4x4 m)
+        Transform FollowShadowFor(string cloth, bool left, Transform b, Transform lower, Matrix4x4 m, bool share)
         {
             var upRot = m.rotation;
             Vector3 upPos = m.GetColumn(3);
             var scale = Snap(m.lossyScale);
-            if (followOf.TryGetValue((b, left), out var fs))
+            if (followOf.TryGetValue((b, lower, left, share), out var fs))
             {
                 float deg = Quaternion.Angle(fs.upRot, upRot);
                 float meters = Vector3.Distance(fs.upPos, upPos) * lower.lossyScale.x;
@@ -257,7 +300,7 @@ namespace Pyrite9.Sleeve
             }
             var downScale = Snap((lower.worldToLocalMatrix * b.localToWorldMatrix).lossyScale);   // 내림 = 그 본과 월드 스케일 일치
             if (Near(downScale, scale, 1e-4f)) downScale = scale;
-            var t = new GameObject(UniqueChild(lower, "SleeveRoll_Follow_" + b.name)).transform;
+            var t = new GameObject(UniqueChild(lower, (share ? "SleeveRoll_Share_" : "SleeveRoll_Follow_") + b.name)).transform;
             t.SetParent(lower, false);
             t.SetPositionAndRotation(b.position, b.rotation);   // 내림(기본 상태) 자리
             t.localScale = downScale;
@@ -270,8 +313,8 @@ namespace Pyrite9.Sleeve
             pc.GlobalWeight = 1f;
             pc.Locked = true;
             pc.IsActive = true;
-            fs = new FollowShadow { shadow = t, bone = b, left = left, from = cloth, upRot = upRot, upPos = upPos, scale = scale, downScale = downScale };
-            followOf[(b, left)] = fs;
+            fs = new FollowShadow { shadow = t, bone = b, parent = lower, left = left, share = share, from = cloth, upRot = upRot, upPos = upPos, scale = scale, downScale = downScale };
+            followOf[(b, lower, left, share)] = fs;
             followShadows.Add(fs);
             return t;
         }
@@ -288,10 +331,13 @@ namespace Pyrite9.Sleeve
         {
             foreach (bool left in SrSide.Both)
             {
-                var mine = followShadows.Where(f => f.left == left).ToList();
-                if (mine.Count == 0) continue;
-                log.AppendLine($"  follow shadows {SrSide.Letter(left)}: {mine.Count} ({string.Join(", ", mine.Select(f => $"{f.shadow.name} ← {f.bone.name}"))})");
-                foreach (var f in mine.Where(f => f.ScaleCurve))
+                var mine = followShadows.Where(f => f.left == left && !f.share).ToList();
+                if (mine.Count > 0)
+                    log.AppendLine($"  follow shadows {SrSide.Letter(left)}: {mine.Count} ({string.Join(", ", mine.Select(f => $"{f.shadow.name} ← {f.bone.name}"))})");
+                var shares = followShadows.Where(f => f.left == left && f.share).ToList();
+                if (shares.Count > 0)
+                    log.AppendLine($"  skin share shadows {SrSide.Letter(left)}: {shares.Count} ({string.Join(", ", shares.Select(f => $"{f.parent.name}/{f.shadow.name} ← {f.bone.name}"))})");
+                foreach (var f in mine.Concat(shares).Where(f => f.ScaleCurve))
                     log.AppendLine($"  {f.shadow.name}: scale {Fmt(f.downScale)} while down, {Fmt(f.scale)} while rolled");
             }
         }

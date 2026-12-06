@@ -69,8 +69,9 @@ namespace Pyrite9.Sleeve
             }
         }
 
-        // the Sleeve Roll whose menu settings the build uses: the first one with a garment picked (as SleeveRollPlugin)
-        SleeveRoll MenuOwner()
+        // the Sleeve Roll whose menu settings the build uses: the first one with a garment picked (as SleeveRollPlugin).
+        // Not the Kit's MenuOwner (the object an MA Menu Item pick may not be inside) — that one is null for Sleeve Roll (.Settings)
+        SleeveRoll MenuOwnerRoll()
         {
             var sibs = Siblings();
             foreach (var s in sibs) if (HasGarment(s)) return s;

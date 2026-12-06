@@ -42,6 +42,8 @@ namespace Pyrite9.Sleeve
         public string menuName = "";
         [Tooltip("The menu the toggle goes in — empty: the Expression Menu root. It must be a menu in this avatar's Expression Menu (or one a Modular Avatar installer adds), or the toggle is left out")]
         public VRC.SDK3.Avatars.ScriptableObjects.VRCExpressionsMenu installTo;
+        [Tooltip("A submenu built from Modular Avatar Menu Item objects (Submenu Source: Children) the toggle goes in — picked from the avatar menu in the inspector. When set it is used instead of Install to")]
+        public GameObject installToObject;
         [Tooltip("Keep the toggle's state when you rejoin or change avatars — the synced Bool 'Pyrite9/SleeveRoll/Hold' is saved. Off: rolled down each time")]
         public bool saved = false;
 

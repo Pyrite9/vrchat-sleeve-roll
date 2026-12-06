@@ -1,9 +1,9 @@
-// Pyrite9 Sleeve Roll — inspector: last build (SrBuildRecord) and changelog (read from the README)
+// Pyrite9 Sleeve Roll — inspector: what LAST BUILD shows for Sleeve Roll (the section, the buttons and CHANGELOG are the Kit's):
+//   the record (SrBuildRecord), the facts (garments and their sleeves, menu, synced, FX layers), and the build warnings' OK key
+//   and hints
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using UnityEditor;
-using UnityEngine;
+using Pyrite9.Sleeve.Kit;
 using UnityEngine.UIElements;
 
 namespace Pyrite9.Sleeve
@@ -11,43 +11,12 @@ namespace Pyrite9.Sleeve
     public partial class SleeveRollEditor
     {
         // ---------------------------------------------------------------- 06 last build
-        VisualElement BuildSection()
-        {
-            var desc = Desc;
-            var rec = desc != null ? SrBuildRecord.Get(desc.gameObject.name) : null;
-            var sec = Section(Num(), T(lang, "LAST BUILD", "最後のビルド", "마지막 빌드"), rec != null ? $"{rec.avatar} · {ShortTime(rec.time)}" : null);
-
-            if (desc == null)
-                sec.Add(Label(T(lang, "Put this inside an avatar (under the object with the VRC Avatar Descriptor).",
-                    "アバターの中（VRC Avatar Descriptor のオブジェクトの下）に入れてください。",
-                    "아바타 안(VRC Avatar Descriptor가 있는 오브젝트 밑)에 넣어 주세요."), "sr-note"));
-            else if (rec == null)
-                sec.Add(Label(T(lang, "No build yet — Play or Build & Test fills this in.",
-                    "まだビルドの記録がありません。Play または Build & Test で表示されます。",
-                    "아직 빌드 기록이 없습니다. Play 또는 Build & Test 때 채워집니다."), "sr-note"));
-            else
-            {
-                var grid = Box("sr-facts");
-                sec.Add(grid);
-                if (rec.built) AddBuiltFacts(grid, rec);
-                else grid.Add(Fact("Sleeve Roll", T(lang, "not built — needs a humanoid avatar", "作られていません — ヒューマノイドが必要", "안 만들어짐 — 휴머노이드 필요"), "sr-fact__value--gold"));
-                grid.Add(Fact(T(lang, "Warnings", "警告", "경고"), rec.warnings.Count == 0 ? T(lang, "none", "なし", "없음") : rec.warnings.Count.ToString(),
-                    rec.warnings.Count == 0 ? null : "sr-fact__value--warn"));
-                if (rec.version != SleeveRollConst.Version)
-                    grid.Add(Fact(T(lang, "Built with", "ビルド時の版", "빌드 버전"), "v" + rec.version + T(lang, " — rebuild", " — 再ビルドを", " — 다시 빌드 필요"), "sr-fact__value--gold"));
-                // English, as in the build log, + a short hint in the menu language for the known ones (README 'Troubleshooting').
-                // OK folds one per avatar and warning kind — the numbers in it (mm, t=…) don't count, so a re-measure stays folded
-                for (int i = 0; i < Mathf.Min(6, rec.warnings.Count); i++)
-                    sec.Add(Warn(rec.warnings[i], rec.avatar + "/" + WarnKind(rec.warnings[i]), Hint(rec.warnings[i])));
-                if (rec.warnings.Count > 6) sec.Add(Label($"… +{rec.warnings.Count - 6}", "sr-note"));
-            }
-            sec.Add(BuildButtons());
-            return sec;
-        }
+        protected override KitBuildEntry Record(string avatar) => SrBuildRecord.Get(avatar);
 
         // in build order (inside → outside); this component's garments in gold (refreshed in place — picking doesn't rebuild)
-        void AddBuiltFacts(VisualElement grid, SrBuildRecord.Entry rec)
+        protected override void AddBuiltFacts(VisualElement grid, KitBuildEntry entry)
         {
+            if (!(entry is SrBuildRecord.Entry rec)) return;
             var heads = new List<(Label l, string name)>();
             foreach (var g in rec.garments)
             {
@@ -80,22 +49,6 @@ namespace Pyrite9.Sleeve
             });
         }
 
-        VisualElement BuildButtons()
-        {
-            var buttons = Box("sr-buttons");
-            var logPath = Path.GetFullPath(SleeveRollConst.LogPath);
-            var logBtn = new Button(() => EditorUtility.OpenWithDefaultApp(logPath)) { text = T(lang, "Build log", "ビルドログ", "빌드 로그") };
-            logBtn.AddToClassList("sr-button");
-            logBtn.SetEnabled(File.Exists(logPath));
-            buttons.Add(logBtn);
-            var readme = ReadmePath();
-            var rmBtn = new Button(() => EditorUtility.OpenWithDefaultApp(readme)) { text = "README" };
-            rmBtn.AddToClassList("sr-button");
-            rmBtn.SetEnabled(readme != null);
-            buttons.Add(rmBtn);
-            return buttons;
-        }
-
         // one sleeve's result: 'off' · 'to 0.45 · PhysBone 1 kept (still while rolled) · stopped at the shrink edge · shrink released on 312 vertices' · 'failed — message' (the message stays English)
         string SideText(SrBuildRecord.Side s)
         {
@@ -111,7 +64,8 @@ namespace Pyrite9.Sleeve
 
         static string SideCls(SrBuildRecord.Side s) => s.on && !s.ok ? "sr-fact__value--warn" : null;
 
-        static string WarnKind(string w) => System.Text.RegularExpressions.Regex.Replace(w, @"[0-9]+([.,][0-9]+)?", "#");
+        // OK folds one per avatar and warning kind — the numbers in it (mm, t=…) don't count, so a re-measure stays folded
+        protected override string WarnOkKey(string w) => System.Text.RegularExpressions.Regex.Replace(w, @"[0-9]+([.,][0-9]+)?", "#");
 
         // what to do, for the build's known warnings (matched on the English text — SleeveRollPlugin / SleeveRollBake / SleeveRollShape / SleeveRollPb / SleeveRollPbFx / SleeveRollUnhideFx).
         // The README's 'Troubleshooting' table covers most of them, not all. Unknown ones get no hint
@@ -169,6 +123,14 @@ namespace Pyrite9.Sleeve
                 "Install to is not a menu of this avatar — empty it (the root) or pick a submenu of the avatar's Expression Menu.",
                 "インストール先がこのアバターのメニューではありません — 空にする（ルート）か、アバターの Expression Menu のサブメニューを選んでください。",
                 "설치 위치가 이 아바타의 메뉴가 아닙니다 — 비우거나(루트) 아바타 Expression Menu의 하위 메뉴를 골라 주세요."),
+            (new[] { "both Install to menus are set" },
+                "Install to has a menu and an MA submenu at once — the MA submenu is used. Pick the menu again in 02 Menu > Avatar menu (it keeps only one).",
+                "インストール先にメニューと MA のサブメニューが両方入っています — MA のサブメニューを使います。02 メニュー > アバターのメニュー で選び直すと片方だけになります。",
+                "설치 위치에 메뉴와 MA 하위 메뉴가 둘 다 들어 있습니다 — MA 하위 메뉴를 씁니다. 02 메뉴 > 아바타 메뉴에서 다시 고르면 하나만 남습니다."),
+            (new[] { "Install to (" },
+                "The MA submenu picked for Install to can't be used (gone, outside the avatar, not a submenu, or EditorOnly) — pick the menu again in 02 Menu > Avatar menu.",
+                "インストール先に選んだ MA のサブメニューが使えません（ない・アバターの外・サブメニューではない・EditorOnly）— 02 メニュー > アバターのメニュー で選び直してください。",
+                "설치 위치로 고른 MA 하위 메뉴를 쓸 수 없습니다(없음·아바타 밖·하위 메뉴 아님·EditorOnly) — 02 메뉴 > 아바타 메뉴에서 다시 골라 주세요."),
             (new[] { "controls in the Expression Menu drive" },
                 "Two switches for the same sleeves — delete the toggle you made yourself, or turn Menu off and keep only yours.",
                 "同じ袖のスイッチが 2 つあります — 自分で作ったトグルを消すか、メニュー をオフにして自分のものだけ残してください。",
@@ -239,7 +201,7 @@ namespace Pyrite9.Sleeve
                 "이 shrink 셰이프에는 중간 프레임이 있습니다. 걷은 소매 밑에서 되돌리는 팔은 0과 FX가 넣는 값에서는 정확하지만, 그 사이 값(토글이 바뀌는 중이나 슬라이더)에서는 조금 어긋날 수 있습니다. 켜고 끄기만 하는 토글이면 그대로 둬도 됩니다."),
         };
 
-        string Hint(string w)
+        protected override string WarnHint(string w)
         {
             foreach (var h in Hints)
                 foreach (var m in h.match)
@@ -247,58 +209,5 @@ namespace Pyrite9.Sleeve
             return null;
         }
 
-        // ---------------------------------------------------------------- 07 changelog
-        VisualElement ChangelogSection()
-        {
-            var readme = ReadmePath();
-            var entries = readme != null ? ReadChangelog(readme) : new List<(string ver, string date, string text)>();
-            var cur = entries.FirstOrDefault(e => e.ver == SleeveRollConst.Version);
-            if (cur.ver == null && entries.Count > 0) cur = entries[0];
-            var sec = Section(Num(), T(lang, "CHANGELOG", "更新履歴", "변경 기록"), cur.ver != null ? "v" + cur.ver + " · " + cur.date : null);
-            var content = new VisualElement();
-            if (cur.ver == null) content.Add(Label(T(lang, "See the README.", "README を見てください。", "README를 보세요."), "sr-note"));
-            else content.Add(Label(cur.text, "sr-changelog"));
-            if (readme != null)
-            {
-                var all = Label(T(lang, "Full changelog — README", "すべての更新履歴 — README", "전체 변경 기록 — README"), "sr-link");
-                all.RegisterCallback<ClickEvent>(_ => EditorUtility.OpenWithDefaultApp(readme));
-                content.Add(all);
-            }
-            sec.Add(Fold("Pyrite9SR.ShowChangelog", true, T(lang, "THIS VERSION", "この版", "이번 버전"), content));
-            return sec;
-        }
-
-        // README '## 변경 기록 / Changelog / 更新履歴' lines "- **0.1.0** (2026-11-04): text" (indented next lines are joined)
-        static List<(string ver, string date, string text)> ReadChangelog(string path)
-        {
-            var list = new List<(string ver, string date, string text)>();
-            try
-            {
-                bool inSec = false;
-                var rx = new System.Text.RegularExpressions.Regex(@"^-\s*\*\*(?<v>[0-9][0-9A-Za-z.-]*)\*\*\s*[(（](?<d>[^)）]*)[)）]\s*[:：]\s*(?<t>.*)$");
-                foreach (var line in File.ReadAllLines(path))
-                {
-                    if (line.StartsWith("## ")) { inSec = line.Contains("Changelog") || line.Contains("변경 기록") || line.Contains("更新履歴"); continue; }
-                    if (!inSec) continue;
-                    var m = rx.Match(line.Trim());
-                    if (m.Success) list.Add((m.Groups["v"].Value, m.Groups["d"].Value.Trim(), Plain(m.Groups["t"].Value)));
-                    else if (list.Count > 0 && line.StartsWith("  ") && line.Trim().Length > 0)
-                    {
-                        var last = list[list.Count - 1];
-                        list[list.Count - 1] = (last.ver, last.date, last.text + " " + Plain(line.Trim()));
-                    }
-                }
-            }
-            catch { }
-            return list;
-        }
-
-        static string Plain(string md) => md.Replace("**", "").Replace("`", "");
-
-        static string ShortTime(string t)
-        {
-            if (!System.DateTime.TryParse(t, out var d)) return t;
-            return d.Date == System.DateTime.Today ? d.ToString("HH:mm") : d.ToString("MM-dd HH:mm");
-        }
     }
 }

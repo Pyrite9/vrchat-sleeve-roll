@@ -23,11 +23,11 @@ This package contains no shape key or mesh data.
 ## Requirements
 
 - Unity 2022.3 (VRChat)
-- VRChat SDK – Avatars 3.10 or later
-- Modular Avatar / NDMF
+- VRChat SDK – Avatars 3.10.5 or later
+- Modular Avatar 1.17.1 or later (NDMF 1.13.1 or later)
 - Humanoid avatar with a sleeved garment
 
-Tested with Unity 2022.3.22f1, VRChat SDK Avatars 3.10.5, Modular Avatar 1.18.7, NDMF 1.14.8.
+Tested with Unity 2022.3.22f1, VRChat SDK Avatars 3.10.5, Modular Avatar 1.17.1 and 1.18.7, NDMF 1.13.1 and 1.14.8 (the minimums are the oldest versions actually tested).
 
 ## Install
 

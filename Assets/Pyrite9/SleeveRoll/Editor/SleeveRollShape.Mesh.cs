@@ -254,7 +254,13 @@ namespace Pyrite9.Sleeve
             /// 아래팔에 대해 움직이는 본(SleeveRollPb.MovingBones, 0.1.3-beta5) — 이 캐시에서 처음 물을 때 한 번 구해 셰이프 계산(RollWeights)과
             /// 따라가기 그림자(SleeveRollBake.Follow)가 같은 집합을 쓴다. 빌드는 셰이프 전(그림자·체인 이동 전)에 구한다. 대응이 휴머노이드인 의상 본도 몸으로 본다(미리 보기 = 빌드)
             /// </summary>
-            public HashSet<Transform> Moving(Animator animator) => moving ?? (moving = SleeveRollPb.MovingBones(animator.gameObject, animator, Map));
+            public HashSet<Transform> Moving(Animator animator) => moving ?? (moving = SleeveRollPb.MovingBones(animator.gameObject, animator, Map, movingWhy, bodyCopies, bodyOf));
+            /// <summary>Moving이 함께 적어 둔 것(0.1.4-beta1, 10-116): 본마다 왜 움직이는 본인가(PhysBone 루트·Constraint 소스 경로) / 몸 사본으로 보고 뺀 본 한 줄씩</summary>
+            public readonly Dictionary<Transform, string> movingWhy = new Dictionary<Transform, string>();
+            public readonly List<string> bodyCopies = new List<string>();
+            readonly Dictionary<Transform, Transform> bodyOf = new Dictionary<Transform, Transform>();
+            /// <summary>몸으로 보는 본 → 그 본이 서 있는 휴머노이드 본(휴머노이드 자신·MA 짝·몸 사본, SleeveRollPb.BodyCopies) — Moving과 같이 구한다</summary>
+            public Dictionary<Transform, Transform> BodyOf(Animator animator) { Moving(animator); return bodyOf; }
 
             /// <summary>계산에서 이 본을 어느 본으로 볼까 — 대응이 없으면 그대로</summary>
             public Transform Map(Transform b)

@@ -1,7 +1,7 @@
-using System.IO;
 using System.Linq;
 using System.Text;
 using nadena.dev.ndmf;
+using Pyrite9.Sleeve.Kit;
 using UnityEngine;
 using VRC.SDK3.Avatars.Components;
 using VRC.SDK3.Avatars.ScriptableObjects;
@@ -117,60 +117,17 @@ namespace Pyrite9.Sleeve
             var p = desc.expressionParameters != null ? desc.expressionParameters.FindParameter(HoldParameter) : null;
             rec.saved = p != null && p.saved;
             // two switches for one parameter: usually a toggle made by hand (0.1.0 README) left in next to ours — with the menu off, one is fine
-            int drivers = CountDrivers(desc.expressionsMenu);
+            int drivers = KitMenuBuild.CountControls(desc.expressionsMenu, c => c.parameter != null && c.parameter.name == HoldParameter);
             if (drivers > 1)
                 log.AppendLine($"WARN {drivers} controls in the Expression Menu drive '{HoldParameter}' — one is enough (a toggle you made yourself as well?)");
-            if (string.IsNullOrEmpty(state.menu))
-            {
-                log.AppendLine($"Parameter '{HoldParameter}': {(rec.saved ? "saved" : "not saved")}");
-                return;
-            }
-            var path = FindToggle(desc.expressionsMenu, state.menu);
-            rec.menuFound = path != null;
-            rec.menuPath = path ?? "";
-            if (path != null) log.AppendLine($"Menu: '{state.menu}' at {(path.Length == 0 ? "the root" : "'" + path + "'")}, parameter {(rec.saved ? "saved" : "not saved")}");
-            else log.AppendLine("WARN the menu toggle is not in the built Expression Menu" +
-                                (string.IsNullOrEmpty(state.installTo) ? "" : $" — Install to ('{state.installTo}') is not a menu of this avatar"));
-        }
-
-        // controls anywhere in the menu tree whose parameter is Hold (a toggle or a button)
-        static int CountDrivers(VRCExpressionsMenu root)
-        {
-            var seen = new System.Collections.Generic.HashSet<VRCExpressionsMenu>();
-            var stack = new System.Collections.Generic.Stack<VRCExpressionsMenu>();
-            stack.Push(root);
-            int n = 0;
-            while (stack.Count > 0)
-            {
-                var m = stack.Pop();
-                if (m == null || m.controls == null || !seen.Add(m)) continue;
-                foreach (var c in m.controls)
-                {
-                    if (c == null) continue;
-                    if (c.parameter?.name == HoldParameter) n++;
-                    if (c.type == VRCExpressionsMenu.Control.ControlType.SubMenu && c.subMenu != null) stack.Push(c.subMenu);
-                }
-            }
-            return n;
-        }
-
-        // our toggle (the Hold parameter and the menu name) in the menu tree — the path is the submenu names, "" = the root. Shallowest first
-        static string FindToggle(VRCExpressionsMenu root, string label)
-        {
-            var seen = new System.Collections.Generic.HashSet<VRCExpressionsMenu>();
-            var queue = new System.Collections.Generic.Queue<(VRCExpressionsMenu m, string path)>();
-            queue.Enqueue((root, ""));
-            while (queue.Count > 0)
-            {
-                var (m, path) = queue.Dequeue();
-                if (m == null || m.controls == null || !seen.Add(m)) continue;
-                foreach (var c in m.controls)
-                    if (c != null && c.type == VRCExpressionsMenu.Control.ControlType.Toggle && c.parameter?.name == HoldParameter && c.name == label) return path;
-                foreach (var c in m.controls)
-                    if (c != null && c.type == VRCExpressionsMenu.Control.ControlType.SubMenu && c.subMenu != null)
-                        queue.Enqueue((c.subMenu, path.Length == 0 ? c.name : path + "/" + c.name));
-            }
-            return null;
+            log.AppendLine($"Parameter '{HoldParameter}': {(rec.saved ? "saved" : "not saved")}");
+            if (string.IsNullOrEmpty(state.menu)) return;
+            // our toggle (a Toggle on Hold, value 1, with the menu name) in the built menu (Kit): "menu (built): …" or a WARN.
+            // The path is the submenu names, "" = the root, shallowest first. Two of ours also give the line above (both WARN lines stay)
+            var isOurs = KitMenuBuild.IsControl(VRCExpressionsMenu.Control.ControlType.Toggle, HoldParameter, 1f);
+            var paths = KitMenuBuild.CheckControl(desc.expressionsMenu, c => isOurs(c) && c.name == state.menu, state.installTo, "the menu toggle", log);
+            rec.menuFound = paths.Count > 0;
+            rec.menuPath = paths.Count > 0 ? paths[0] : "";
         }
 
         // 로그 글의 WARN 줄 → 빌드 기록, 로그 파일, 콘솔
@@ -179,26 +136,11 @@ namespace Pyrite9.Sleeve
             var warns = text.Split('\n').Where(l => l.StartsWith("WARN ")).Select(l => l.Substring(5).TrimEnd('\r')).ToList();
             rec.warnings.AddRange(warns);
             SrBuildRecord.Put(rec);
-            WriteLog(text);
+            // Logs/Pyrite9_SleeveRoll_build.txt — past 512 KB it starts over, the previous one kept as .old; a read-only Logs folder
+            // only warns, the build goes on (Kit)
+            KitBuildLog.Write(text);
             Debug.Log("[Pyrite9 Sleeve Roll] " + text.TrimEnd());
             foreach (var w in warns) Debug.LogWarning("[Pyrite9 Sleeve Roll] " + w);
-        }
-
-        static void WriteLog(string text)
-        {
-            try
-            {
-                Directory.CreateDirectory("Logs");
-                var fi = new FileInfo(SleeveRollConst.LogPath);
-                if (fi.Exists && fi.Length > SleeveRollConst.LogLimit)
-                {
-                    File.Copy(fi.FullName, fi.FullName + ".old", true);
-                    File.WriteAllText(fi.FullName, text);
-                }
-                else File.AppendAllText(fi.FullName, text);
-            }
-            // 읽기 전용 Logs 폴더면 UnauthorizedAccessException — 로그를 못 써도 빌드는 그대로
-            catch (System.Exception e) when (e is IOException || e is System.UnauthorizedAccessException) { Debug.LogWarning("[Pyrite9 Sleeve Roll] build log not written: " + e.Message); }
         }
     }
 
@@ -207,7 +149,7 @@ namespace Pyrite9.Sleeve
     {
         public readonly StringBuilder log = new StringBuilder();
         public string menu = "";     // 메뉴 토글 이름, 없으면 빈 값
-        public string installTo = "";   // 설치 위치 메뉴 에셋 이름, 빈 값 = 루트(메뉴를 끄면 빈 값)
+        public string installTo = "";   // 설치 위치(KitMenuDest.name — "menu 'X'"·"MA Menu Item 'X'"), 빈 값 = 루트(메뉴를 끄면 빈 값)
         public int fxLayers;
         public int syncedBits;       // MA Parameters를 넣었으면 1 — 양쪽 다 꺼도 넣는다
         public readonly System.Collections.Generic.HashSet<string> deleteTargets = new System.Collections.Generic.HashSet<string>();   // MA Shape Changer Delete 모드 대상 렌더러 이름

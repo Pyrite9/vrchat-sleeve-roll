@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using nadena.dev.modular_avatar.core;
 using nadena.dev.ndmf;
+using Pyrite9.Sleeve.Kit;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
@@ -68,15 +69,24 @@ namespace Pyrite9.Sleeve
 
             var controller = NewController(clips, anySide);
             var main = comps[0];
-            AddDriver(ctx.AvatarRootTransform, controller, main);
+            // Install to (Kit MenuInstall): the MA Menu Item submenu object first (installToObject — the inspector's tree clears the menu
+            // asset when it sets it), then the menu asset (installTo), else the root. A pick that can't be used — gone (deleted, or under an
+            // EditorOnly object NDMF removed before us), outside the avatar, not a submenu — falls back to installTo or the root, with
+            // dest.warn saying why. Owner null: the toggle isn't built inside the Sleeve Roll object, so a submenu there is fine
+            var dest = main.installMenu
+                ? KitMenuBuild.Resolve(ctx.AvatarRootTransform, null, main.installTo, main.installToObject, KitMenuBuild.IsMissing(main, "installToObject"))
+                : default;
+            AddDriver(ctx.AvatarRootTransform, controller, main, dest);
+            string where = dest.name ?? "";
             state.syncedBits = 1;
             state.menu = main.installMenu ? main.MenuLabel : "";
-            state.installTo = main.installMenu && main.installTo != null ? main.installTo.name : "";
+            state.installTo = main.installMenu ? where : "";
             state.fxLayers = controller.layers.Length;
             state.log.AppendLine($"FX: {controller.layers.Length} layers, menu " +
-                                 (main.installMenu ? $"'{main.MenuLabel}' in " + (main.installTo != null ? $"'{main.installTo.name}'" : "the root")
+                                 (main.installMenu ? $"'{main.MenuLabel}' in " + (where.Length > 0 ? where : "the root")
                                      : $"off — drive '{SleeveRollPlugin.HoldParameter}' yourself") +
                                  $" (1 synced bit, {(main.saved ? "saved" : "not saved")})");
+            if (dest.warn != null) state.log.AppendLine("WARN " + dest.warn);
         }
 
         /// <summary>Down·Up 클립 한 쌍 — 곡선 하나를 두 클립에 같이 넣는다(경로·속성 중복은 무시)</summary>
@@ -168,7 +178,7 @@ namespace Pyrite9.Sleeve
         }
 
         // MA 컴포넌트는 아바타 루트 밑 새 오브젝트에 — 설정 컴포넌트가 꺼진 오브젝트에 있어도 병합되게
-        static void AddDriver(Transform root, AnimatorController controller, SleeveRoll main)
+        static void AddDriver(Transform root, AnimatorController controller, SleeveRoll main, KitMenuDest dest)
         {
             var driver = new GameObject("SleeveRoll_Driver");
             driver.transform.SetParent(root, false);
@@ -191,8 +201,7 @@ namespace Pyrite9.Sleeve
             if (!main.installMenu) return;
             var menu = new GameObject(main.MenuLabel);
             menu.transform.SetParent(driver.transform, false);
-            // empty = the root. A menu outside the avatar's menu tree leaves the toggle out (MA skips it quietly) — Process checks the built menu
-            menu.AddComponent<ModularAvatarMenuInstaller>().installTargetMenu = main.installTo;
+            var installer = menu.AddComponent<ModularAvatarMenuInstaller>();
             var item = menu.AddComponent<ModularAvatarMenuItem>();
             item.Control = new VRCExpressionsMenu.Control
             {
@@ -206,6 +215,11 @@ namespace Pyrite9.Sleeve
             item.isSaved = main.saved;
             item.isDefault = false;
             item.automaticValue = false;
+            // where the toggle goes (Kit): an MA Menu Item submenu — an MA Menu Install Target as the folder's last child, pointing at
+            // this installer, so MA (after us) reads it with the folder's other items; a menu asset — the installer's Install to; the
+            // root — as is. A menu outside the avatar's menu tree leaves the toggle out (MA skips it quietly) — Process checks the
+            // built menu. dest.warn is logged by Generate, after the FX line
+            KitMenuBuild.Place(dest, menu.transform, installer, "SleeveRoll_MenuTarget", null, null);
         }
 
         /// <summary>

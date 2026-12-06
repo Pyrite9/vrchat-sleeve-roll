@@ -93,8 +93,13 @@ namespace Pyrite9.Sleeve
         /// leave bones unsimulated but they still ride on the chain), then — until nothing more is added — every bone a VRC or Unity constraint moves from a source
         /// in the set, with its subtree. Humanoid bones are never in it, and a humanoid bone below a root cuts its subtree off (the body moves it, not the PhysBone).
         /// The caller drops each side's forearm subtree (kept chains, wrist proxy and finger shadows handle that).
+        /// Body copies count as the body (0.1.4-beta1, docs 10-116): a bone that a constraint holds on a body bone, or that just sits on one, at the same place (BodyCopies).
+        /// why (optional): for each bone in the set, why it moves — "PhysBone &lt;root&gt;" or "constraint on &lt;bone&gt; ← &lt;source&gt;".
+        /// copies (optional): one line per body copy that cut a PhysBone's subtree or stopped a constraint from adding its bone.
+        /// body (optional): filled with every bone counted as the body and the humanoid bone it stands for (the skin share step reads it).
         /// </summary>
-        internal static HashSet<Transform> MovingBones(GameObject root, Animator animator, System.Func<Transform, Transform> map = null)
+        internal static HashSet<Transform> MovingBones(GameObject root, Animator animator, System.Func<Transform, Transform> map = null,
+            Dictionary<Transform, string> why = null, List<string> copies = null, Dictionary<Transform, Transform> body = null)
         {
             var humanoid = new HashSet<Transform>();
             foreach (HumanBodyBones b in System.Enum.GetValues(typeof(HumanBodyBones)))
@@ -103,46 +108,173 @@ namespace Pyrite9.Sleeve
                 var t = animator.GetBoneTransform(b);
                 if (t != null) humanoid.Add(t);
             }
-            // an outfit bone that MA merges into (or keeps for) a humanoid bone is the body too — the Preview (before MA) and the build see one set (0.1.3-beta5)
-            if (map != null)
-                foreach (var t in root.GetComponentsInChildren<Transform>(true))
-                    if (!humanoid.Contains(t))
-                    {
-                        var m = map(t);
-                        if (m != null && m != t && humanoid.Contains(m)) humanoid.Add(t);
-                    }
-            var set = new HashSet<Transform>();
-            foreach (var pb in root.GetComponentsInChildren<VRCPhysBone>(true))
-                if (pb.enabled) Subtree(pb.rootTransform != null ? pb.rootTransform : pb.transform, humanoid, set, true);
-            if (set.Count == 0) return set;
-            var cons = new List<(Transform target, List<Transform> sources)>();
+            var cons = new List<(Transform target, List<Transform> sources, bool active, int how)>();
             foreach (var c in root.GetComponentsInChildren<VRC.Dynamics.VRCConstraintBase>(true))
             {
                 var src = new List<Transform>();
                 for (int i = 0; i < c.Sources.Count; i++) if (c.Sources[i].SourceTransform != null) src.Add(c.Sources[i].SourceTransform);
-                cons.Add((c.TargetTransform != null ? c.TargetTransform : c.transform, src));
+                cons.Add((c.TargetTransform != null ? c.TargetTransform : c.transform, src, c.enabled && c.IsActive, How(c)));
             }
             foreach (var c in root.GetComponentsInChildren<UnityEngine.Animations.IConstraint>(true))
             {
                 var src = new List<Transform>();
                 for (int i = 0; i < c.sourceCount; i++) { var s = c.GetSource(i).sourceTransform; if (s != null) src.Add(s); }
-                cons.Add((((Component)c).transform, src));
+                cons.Add((((Component)c).transform, src, ((Behaviour)c).enabled && c.constraintActive, How(c)));
             }
-            for (bool grew = true; grew;)
-            {
-                grew = false;
-                foreach (var (t, src) in cons)
-                    if (t != null && !set.Contains(t) && !humanoid.Contains(t) && src.Any(set.Contains)) { Subtree(t, humanoid, set, true); grew = true; }
-            }
+            var copyOf = BodyCopies(root, humanoid, map, cons);
+            if (body != null) foreach (var kv in copyOf) body[kv.Key] = kv.Value;
+            var set = new HashSet<Transform>();
+            var cut = new HashSet<Transform>();
+            foreach (var pb in root.GetComponentsInChildren<VRCPhysBone>(true))
+                if (pb.enabled)
+                {
+                    var rt = pb.rootTransform != null ? pb.rootTransform : pb.transform;
+                    Subtree(rt, copyOf, set, true, why, "PhysBone " + PathOf(rt, root), cut);
+                }
+            if (set.Count > 0)
+                for (bool grew = true; grew;)
+                {
+                    grew = false;
+                    foreach (var (t, src, _, _) in cons)   // inactive and scale-only constraints too, as before
+                    {
+                        if (t == null || set.Contains(t)) continue;
+                        var s = src.FirstOrDefault(set.Contains);
+                        if (s == null) continue;
+                        if (copyOf.ContainsKey(t)) { if (!humanoid.Contains(t)) cut.Add(t); continue; }
+                        Subtree(t, copyOf, set, true, why, $"constraint on {PathOf(t, root)} ← {PathOf(s, root)}", cut);
+                        grew = true;
+                    }
+                }
+            if (copies != null)
+                foreach (var t in cut.Where(t => !humanoid.Contains(t) && (map == null || !humanoid.Contains(map(t) ?? t))).OrderBy(t => PathOf(t, root), System.StringComparer.Ordinal))
+                    copies.Add($"{PathOf(t, root)} is a copy of the body bone {copyOf[t].name} — counted as the body");
             return set;
         }
 
-        static void Subtree(Transform t, HashSet<Transform> humanoid, HashSet<Transform> into, bool top)
+        // How a constraint follows its sources: 1 rotation on every axis, 2 position on every axis (3 = a Parent constraint doing both), all at weight 1;
+        // 4 scale only (does not move the bone); 8 anything else — part weight or some axes (a twist bone), aim, look-at
+        const int FollowsRotation = 1, FollowsPosition = 2, ScaleOnly = 4, Partly = 8;
+
+        static int How(VRC.Dynamics.VRCConstraintBase c)
         {
-            bool body = humanoid.Contains(t);
-            if (body && !top) return;
-            if (!body) into.Add(t);
-            for (int i = 0; i < t.childCount; i++) Subtree(t.GetChild(i), humanoid, into, false);
+            bool w = c.GlobalWeight >= 0.999f;
+            switch (c)
+            {
+                case VRC.SDK3.Dynamics.Constraint.Components.VRCParentConstraint p:
+                    return w && p.AffectsPositionX && p.AffectsPositionY && p.AffectsPositionZ && p.AffectsRotationX && p.AffectsRotationY && p.AffectsRotationZ ? FollowsRotation | FollowsPosition : Partly;
+                case VRC.SDK3.Dynamics.Constraint.Components.VRCRotationConstraint r:
+                    return w && r.AffectsRotationX && r.AffectsRotationY && r.AffectsRotationZ ? FollowsRotation : Partly;
+                case VRC.SDK3.Dynamics.Constraint.Components.VRCPositionConstraint q:
+                    return w && q.AffectsPositionX && q.AffectsPositionY && q.AffectsPositionZ ? FollowsPosition : Partly;
+                case VRC.SDK3.Dynamics.Constraint.Components.VRCScaleConstraint _:
+                    return ScaleOnly;
+                default:
+                    return Partly;
+            }
+        }
+
+        static int How(UnityEngine.Animations.IConstraint c)
+        {
+            const UnityEngine.Animations.Axis xyz = UnityEngine.Animations.Axis.X | UnityEngine.Animations.Axis.Y | UnityEngine.Animations.Axis.Z;
+            bool w = c.weight >= 0.999f;
+            switch (c)
+            {
+                case UnityEngine.Animations.ParentConstraint p:
+                    return w && p.translationAxis == xyz && p.rotationAxis == xyz ? FollowsRotation | FollowsPosition : Partly;
+                case UnityEngine.Animations.RotationConstraint r:
+                    return w && r.rotationAxis == xyz ? FollowsRotation : Partly;
+                case UnityEngine.Animations.PositionConstraint q:
+                    return w && q.translationAxis == xyz ? FollowsPosition : Partly;
+                case UnityEngine.Animations.ScaleConstraint _:
+                    return ScaleOnly;
+                default:
+                    return Partly;
+            }
+        }
+
+        /// <summary>
+        /// Bones that stand for a humanoid bone, with the humanoid bone each stands for (0.1.4-beta1, docs 10-116). Grown until nothing more is added:
+        /// the humanoid bones; an outfit bone MA merges into (or keeps for) one of them (0.1.3-beta5 — the Preview before MA and the build see one set);
+        /// a bone that active constraints hold fully (weight 1, every axis — How) on sources that all stand for one humanoid bone H, within 1 mm of H —
+        /// the `X_Const/X` body copies some avatars keep for their outfits — taking what the constraints leave (rotation, position) from a parent that is the body
+        /// (for rotation: a parent that stands for H); and a bone with no active constraint within 1 mm of the H its parent stands for (the copy inside `X_Const`),
+        /// unless a PhysBone simulates it (not its root). A twist bone (part weight or one axis) is never a copy, even where it sits on its source. Names are never read.
+        /// </summary>
+        static Dictionary<Transform, Transform> BodyCopies(GameObject root, HashSet<Transform> humanoid, System.Func<Transform, Transform> map,
+            List<(Transform target, List<Transform> sources, bool active, int how)> cons)
+        {
+            var of = new Dictionary<Transform, Transform>();
+            foreach (var h in humanoid) of[h] = h;
+            var held = new Dictionary<Transform, List<(List<Transform> sources, int how)>>();
+            foreach (var (t, src, active, how) in cons)
+            {
+                if (t == null || !active || how == ScaleOnly) continue;
+                if (!held.TryGetValue(t, out var l)) held[t] = l = new List<(List<Transform>, int)>();
+                l.Add((src, how));
+            }
+            var simulated = new HashSet<Transform>();
+            foreach (var pb in root.GetComponentsInChildren<VRCPhysBone>(true))
+            {
+                if (!pb.enabled) continue;
+                var rt = pb.rootTransform != null ? pb.rootTransform : pb.transform;
+                var bones = new List<Transform>();
+                Affected(rt, new HashSet<Transform>((pb.ignoreTransforms ?? new List<Transform>()).Where(t => t != null)), bones);
+                foreach (var b in bones) if (b != rt) simulated.Add(b);
+            }
+            var all = root.GetComponentsInChildren<Transform>(true);   // parents first
+            for (bool grew = true; grew;)
+            {
+                grew = false;
+                foreach (var t in all)
+                {
+                    if (of.ContainsKey(t)) continue;
+                    Transform h = null;
+                    if (map != null)
+                    {
+                        var m = map(t);
+                        if (m != null && m != t) of.TryGetValue(m, out h);
+                    }
+                    if (h == null && held.TryGetValue(t, out var hs))
+                    {
+                        bool ok = true;
+                        int got = 0;
+                        foreach (var (src, how) in hs)
+                        {
+                            if (src.Count == 0 || how == Partly) { ok = false; break; }
+                            got |= how;
+                            foreach (var s in src)
+                            {
+                                if (!of.TryGetValue(s, out var sh) || (h != null && sh != h)) { ok = false; break; }
+                                h = sh;
+                            }
+                            if (!ok) break;
+                        }
+                        Transform parentH = null;
+                        if (t.parent != null) of.TryGetValue(t.parent, out parentH);
+                        if (ok && h != null && (got & FollowsRotation) == 0 && parentH != h) ok = false;      // rotation comes from the parent
+                        if (ok && h != null && (got & FollowsPosition) == 0 && parentH == null) ok = false;   // position comes from the parent
+                        if (!ok || h == null || !Same(t, h)) h = null;
+                    }
+                    else if (h == null && !held.ContainsKey(t) && t.parent != null && of.TryGetValue(t.parent, out var ph) && !simulated.Contains(t) && Same(t, ph))
+                        h = ph;
+                    if (h == null) continue;
+                    of[t] = h;
+                    grew = true;
+                }
+            }
+            return of;
+        }
+
+        static bool Same(Transform t, Transform h) => Vector3.Distance(t.position, h.position) <= 0.001f;
+
+        static string PathOf(Transform t, GameObject root) => t == root.transform ? t.name : AnimationUtility.CalculateTransformPath(t, root.transform);
+
+        static void Subtree(Transform t, Dictionary<Transform, Transform> body, HashSet<Transform> into, bool top, Dictionary<Transform, string> why, string reason, HashSet<Transform> cut)
+        {
+            bool isBody = body.ContainsKey(t);
+            if (isBody && !top) { cut.Add(t); return; }
+            if (!isBody && into.Add(t) && why != null) why[t] = reason;
+            for (int i = 0; i < t.childCount; i++) Subtree(t.GetChild(i), body, into, false, why, reason, cut);
         }
 
         static void Affected(Transform t, HashSet<Transform> ignored, List<Transform> into)

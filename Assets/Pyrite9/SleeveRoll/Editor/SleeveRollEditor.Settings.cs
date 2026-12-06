@@ -5,7 +5,6 @@ using UnityEditor;
 using UnityEditor.UIElements;
 using UnityEngine;
 using UnityEngine.UIElements;
-using VRC.SDK3.Avatars.ScriptableObjects;
 
 namespace Pyrite9.Sleeve
 {
@@ -238,9 +237,16 @@ namespace Pyrite9.Sleeve
         }
 
         // ---------------------------------------------------------------- 02 menu
+        // the toggle goes in: "the toggle" in the Kit's Install to texts
+        static readonly string[] MenuWhat = { "the toggle", "トグル", "토글" };
+
+        // the Kit's MenuOwner is the object an MA Menu Item pick may not be inside (a gimmick that builds its menu there). Sleeve Roll
+        // builds the toggle under its own SleeveRoll_Driver object, so a submenu inside the Sleeve Roll object is fine — none
+        protected override Transform MenuOwner => null;
+
         VisualElement MenuSection()
         {
-            var owner = MenuOwner();
+            var owner = MenuOwnerRoll();
             bool first = owner == Cfg;
             var sec = Section(Num(), T(lang, "MENU", "メニュー", "메뉴"), null);
             var grid = Box("sr-rows");
@@ -258,20 +264,12 @@ namespace Pyrite9.Sleeve
                     "토글 이름. 비우면 메뉴 언어에 따라 Sleeve Roll / 袖まくり / 소매 걷기."),
                 Text("menuName")));
             menu.Add(nameRow);
-            var whereField = new ObjectField { objectType = typeof(VRCExpressionsMenu), allowSceneObjects = false, bindingPath = "installTo" };
-            whereField.AddToClassList("sr-field");
-            var whereRow = Child(Row(T(lang, "Install to", "インストール先", "설치 위치"),
-                "Install To — " + T(lang, "The menu the toggle goes in. Empty: the Expression Menu root. Pick a menu in this avatar's Expression Menu (one of its submenus, or one a Modular Avatar installer adds) — with any other menu the toggle is left out.",
-                    "トグルを入れるメニュー。空なら Expression Menu のルート。このアバターの Expression Menu にあるメニュー（そのサブメニュー、または Modular Avatar のインストーラーが追加するもの）を選んでください — それ以外のメニューではトグルが入りません。",
-                    "토글을 넣을 메뉴. 비우면 Expression Menu 루트. 이 아바타의 Expression Menu에 있는 메뉴(그 하위 메뉴, 또는 Modular Avatar 인스톨러가 넣는 메뉴)를 고르세요 — 다른 메뉴면 토글이 안 들어갑니다."),
-                whereField));
-            menu.Add(whereRow);
-            var treeRow = Child(Stack(Row(T(lang, "Avatar menu", "アバターのメニュー", "아바타 메뉴"),
-                T(lang, "This avatar's Expression Menu. Click a menu to put the toggle there (same as Install to). n/8: the menu's items before the build — at 8 Modular Avatar moves the overflow into a 'More' submenu.",
-                    "このアバターの Expression Menu。メニューをクリックするとトグルをそこに入れます（インストール先と同じ）。n/8：ビルド前のそのメニューの項目数 — 8 になると Modular Avatar があふれた分を「More」サブメニューに移します。",
-                    "이 아바타의 Expression Menu. 메뉴를 누르면 토글을 거기 넣습니다(설치 위치와 같음). n/8: 빌드 전 그 메뉴의 항목 수 — 8이 되면 Modular Avatar가 넘친 항목을 'More' 하위 메뉴로 옮깁니다."),
-                MenuTreeBox())));
-            menu.Add(treeRow);
+            // Install to + the avatar's Expression Menu as a tree to click (Kit MenuInstall): one row — the menu asset field (installTo),
+            // or the MA Menu Item submenu object picked in the tree (installToObject) while that is set. Its warning (a menu outside the
+            // avatar's menu, a pick that can't be used) goes under the section's notes, shown only while this one's menu is built
+            var warnHost = new VisualElement();
+            var installRows = MenuInstallRows(menu, warnHost, "installTo", "installToObject", MenuWhat, oneRow: true);
+            foreach (var r in installRows) Child(r);
             var save = Box("sr-group");
             grid.Add(save);
             save.Add(Row(T(lang, "Saved", "保存する", "저장"),
@@ -282,8 +280,7 @@ namespace Pyrite9.Sleeve
             // the empty name field doesn't say what the menu will show — the note does (only then; a typed name speaks for itself)
             var nameNote = Label("", "sr-note");
             sec.Add(nameNote);
-            var whereNote = Label("", "sr-note");
-            sec.Add(whereNote);
+            sec.Add(warnHost);
             sec.Add(Label(T(lang, "Synced: 1 bit (Pyrite9/SleeveRoll/Hold) for every Sleeve Roll in the avatar.",
                 "同期：1 bit（Pyrite9/SleeveRoll/Hold）— アバターの Sleeve Roll 全部で共通。",
                 "동기화: 1 bit(Pyrite9/SleeveRoll/Hold) — 아바타의 Sleeve Roll 전부 공통."), "sr-note"));
@@ -299,24 +296,11 @@ namespace Pyrite9.Sleeve
             {
                 var c = Cfg;
                 nameRow.SetEnabled(c.installMenu);
-                whereRow.SetEnabled(c.installMenu);
-                treeRow.SetEnabled(c.installMenu);
+                foreach (var r in installRows) r.SetEnabled(c.installMenu);
+                Display(warnHost, c.installMenu && first);
                 bool show = c.installMenu && first && string.IsNullOrWhiteSpace(c.menuName);
                 if (show) nameNote.text = T(lang, $"Empty — the menu shows: {c.MenuLabel}", $"空欄のときのメニュー名：{c.MenuLabel}", $"비워 두면 메뉴 이름: {c.MenuLabel}");
                 Display(nameNote, show);
-            });
-            // a menu outside the avatar's menu tree: MA leaves the toggle out without an error — say so here, before the build
-            // keyed on the cached menu tree, so an edited menu asset updates it too
-            Live(() => { MenuTreeNow(); return unchecked((Cfg.installMenu ? 1 : 2) + 31 * (Cfg.installTo != null ? Cfg.installTo.GetInstanceID() : 0) + 961 * menuTreeKey); }, () =>
-            {
-                var c = Cfg;
-                bool show = c.installMenu && first && c.installTo != null && !MenuReachable(c.installTo);
-                if (show)
-                    whereNote.text = T(lang, $"'{c.installTo.name}' is not in this avatar's Expression Menu — the toggle would be left out. Pick a menu from the avatar's menu, or check Last build after Play (a menu another tool adds at build time can still work).",
-                        $"「{c.installTo.name}」はこのアバターの Expression Menu にありません — トグルが入りません。アバターのメニューにあるものを選ぶか、Play のあと 最後のビルド で確認してください（ビルド時に別のツールが追加するメニューなら動くことがあります）。",
-                        $"'{c.installTo.name}'은(는) 이 아바타의 Expression Menu에 없습니다 — 토글이 안 들어갑니다. 아바타 메뉴에 있는 것을 고르거나, Play 뒤 마지막 빌드에서 확인하세요(빌드 때 다른 도구가 넣는 메뉴면 될 수도 있습니다).");
-                whereNote.EnableInClassList("sr-note--gold", show);
-                Display(whereNote, show);
             });
             return sec;
         }

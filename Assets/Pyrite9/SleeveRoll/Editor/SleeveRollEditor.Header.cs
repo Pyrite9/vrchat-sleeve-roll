@@ -1,4 +1,4 @@
-// Pyrite9 Sleeve Roll — inspector: header (glyph, version + update check), about + features
+// Pyrite9 Sleeve Roll — inspector: what the Kit's header and about block show — the glyph, the intro, the features
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -6,55 +6,8 @@ namespace Pyrite9.Sleeve
 {
     public partial class SleeveRollEditor
     {
-        // ---------------------------------------------------------------- header
-        VisualElement Header()
-        {
-            var h = Box("sr-header");
-            var left = Box("sr-header__left");
-            var glyph = Box("sr-glyph");
-            glyph.generateVisualContent += DrawGlyph;
-            left.Add(glyph);
-            var titles = Box("sr-header__titles");
-            titles.Add(Label("PYRITE9", "sr-kicker"));
-            titles.Add(Label("Sleeve Roll", "sr-title"));
-            left.Add(titles);
-            h.Add(left);
-            versionBox = Box("sr-versionbox");
-            FillVersionBox();
-            h.Add(versionBox);
-            return h;
-        }
-
-        VisualElement versionBox;
-
-        // version + new version check (SrUpdateCheck): click the version to check again, click the new-version line for the release page.
-        // Until the public mirror has a Release (SrUpdateCheck.Enabled) only the version shows. A check's result redraws only this box
-        void FillVersionBox()
-        {
-            versionBox.Clear();
-            var ver = Label("v" + SleeveRollConst.Version, "sr-version");
-            versionBox.Add(ver);
-            if (!SrUpdateCheck.Enabled) return;
-            ver.tooltip = T(lang, "Click to check for updates", "クリックで更新を確認", "누르면 새 버전 확인");
-            ver.RegisterCallback<ClickEvent>(_ => SrUpdateCheck.Check());
-            Label st = null;
-            switch (SrUpdateCheck.Current)
-            {
-                case SrUpdateCheck.State.Checking: st = Label(T(lang, "checking…", "確認中…", "확인 중…"), "sr-update"); break;
-                case SrUpdateCheck.State.Latest: st = Label(T(lang, "up to date", "最新", "최신"), "sr-update"); break;
-                case SrUpdateCheck.State.Failed: st = Label(T(lang, "couldn't check", "確認できません", "확인 못 함"), "sr-update"); break;
-                case SrUpdateCheck.State.Newer:
-                    st = Label(T(lang, SrUpdateCheck.LatestTag + " available", SrUpdateCheck.LatestTag + " があります", SrUpdateCheck.LatestTag + " 있음"), "sr-update");
-                    st.AddToClassList("sr-update--new");
-                    st.tooltip = SrUpdateCheck.LatestUrl;
-                    st.RegisterCallback<ClickEvent>(_ => Application.OpenURL(SrUpdateCheck.LatestUrl));
-                    break;
-            }
-            if (st != null) versionBox.Add(st);
-        }
-
         // a sleeve rolled up a forearm (34x34): the sleeve tube from the left, two bands of rolled cuff, the bare forearm and the hand
-        static void DrawGlyph(MeshGenerationContext mgc)
+        protected override void DrawGlyph(MeshGenerationContext mgc)
         {
             var p = mgc.painter2D;
             p.strokeColor = Gold; p.fillColor = Gold;
@@ -90,9 +43,12 @@ namespace Pyrite9.Sleeve
                        new Vector2(32.5f, 18.5f), new Vector2(31f, 21f), new Vector2(27f, 19.4f));   // hand
         }
 
-        // ---------------------------------------------------------------- about + features
+        protected override string Intro() => T(lang, "Put it under a humanoid avatar and pick the sleeved garment — sleeve rolling is added at build.",
+            "ヒューマノイドの下に入れて袖のある衣装を指定すると、ビルド時に袖まくり機能を追加します。",
+            "휴머노이드 하위에 넣고, 소매 달린 옷을 지정하면 빌드 시 소매 걷기 기능을 추가합니다.");
+
         // short inspector text (the README 'Features' section is longer). Change both together.
-        static readonly string[][] Features =
+        static readonly string[][] FeatureText =
         {
             new[] { "An Expression Menu toggle rolls both sleeves. (0.2 s animation) (global)",
                     "Expression Menu のトグルで両袖をまくります。（0.2 秒のアニメーション）（グローバル）",
@@ -105,22 +61,6 @@ namespace Pyrite9.Sleeve
                     "여러 벌 껴입어도 여러 개 지정 가능합니다." },
         };
 
-        VisualElement AboutSection()
-        {
-            var sec = Box("sr-section");
-            sec.Add(Label(T(lang, "Put it under a humanoid avatar and pick the sleeved garment — sleeve rolling is added at build.",
-                "ヒューマノイドの下に入れて袖のある衣装を指定すると、ビルド時に袖まくり機能を追加します。",
-                "휴머노이드 하위에 넣고, 소매 달린 옷을 지정하면 빌드 시 소매 걷기 기능을 추가합니다."), "sr-intro"));
-            var list = Box("sr-features");
-            foreach (var f in Features)
-            {
-                var row = Box("sr-feature");
-                var dot = Box("sr-feature__dot"); row.Add(dot);
-                row.Add(Label(f[Mathf.Clamp(lang, 0, 2)], "sr-feature__text"));
-                list.Add(row);
-            }
-            sec.Add(Fold("Pyrite9SR.ShowFeatures", true, T(lang, "FEATURES", "機能", "기능"), list));
-            return sec;
-        }
+        protected override string[][] Features => FeatureText;
     }
 }

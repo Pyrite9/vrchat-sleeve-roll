@@ -159,7 +159,7 @@ namespace Pyrite9.Sleeve
                         mirrored++;
                     }
                     // default = build / reference: 1 for a shape on at build (as before), 0 for one at 0 (0.1.3 B)
-                    fx.SetParameter(param, new AnimatorControllerParameter { name = param, type = AnimatorControllerParameterType.Float, defaultFloat = first.built / first.reference });
+                    fx.Parameters = fx.Parameters.SetItem(param, new AnimatorControllerParameter { name = param, type = AnimatorControllerParameterType.Float, defaultFloat = first.built / first.reference });
                     var off = VirtualClip.Create(OffClip + n);
                     var on = VirtualClip.Create(OnClip + n);
                     foreach (var u in g)
@@ -185,8 +185,8 @@ namespace Pyrite9.Sleeve
                     n++;
                 }
 
-                fx.SetParameter(RolledParameter, new AnimatorControllerParameter { name = RolledParameter, type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
-                fx.SetParameter(OneParameter, new AnimatorControllerParameter { name = OneParameter, type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
+                fx.Parameters = fx.Parameters.SetItem(RolledParameter, new AnimatorControllerParameter { name = RolledParameter, type = AnimatorControllerParameterType.Float, defaultFloat = 0f });
+                fx.Parameters = fx.Parameters.SetItem(OneParameter, new AnimatorControllerParameter { name = OneParameter, type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
                 down.SetFloatCurve("", typeof(Animator), RolledParameter, Const(0f));
                 up.SetFloatCurve("", typeof(Animator), RolledParameter, Const(1f));
 

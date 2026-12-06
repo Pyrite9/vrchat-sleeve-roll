@@ -52,18 +52,7 @@ namespace Pyrite9.Sleeve
             h = ActiveHide(body, animator, left, cache);
             if (h == null || h.none) return null;
             var sum = h.sum; var hidden = h.hidden; shapes = h.shapes;
-            List<HidePart> drop = null;
-            foreach (var p in h.parts)
-            {
-                int moved = 0, under = 0;
-                for (int v = 0; v < p.delta.Length; v++)
-                {
-                    if (!h.arm[v] || p.delta[v].magnitude < h.eps) continue;
-                    moved++;
-                    if (h.t[v] <= coverEnd) under++;
-                }
-                if (under * 2 < moved) (drop ?? (drop = new List<HidePart>())).Add(p);
-            }
+            var drop = Spared(h, coverEnd);
             if (drop != null)
             {
                 // 뺀 셰이프의 이동을 합에서 덜어 낸다 — 그 셰이프만 움직인 정점은 정확히 0이 되어 숨김에서 빠진다
@@ -115,6 +104,47 @@ namespace Pyrite9.Sleeve
                 err = Mathf.Max(err, (t - outD[v]).magnitude);
             }
             return rest;
+        }
+
+        // 켜진 셰이프 중 되돌리기에서 빼는 것(spared) — 그 셰이프가 움직이는 이쪽 팔·손 정점의 과반이 소매가 덮던 구간(t ≤ coverEnd) 밖. 없으면 null
+        static List<HidePart> Spared(HideInfo h, float coverEnd)
+        {
+            List<HidePart> drop = null;
+            foreach (var p in h.parts)
+            {
+                int moved = 0, under = 0;
+                for (int v = 0; v < p.delta.Length; v++)
+                {
+                    if (!h.arm[v] || p.delta[v].magnitude < h.eps) continue;
+                    moved++;
+                    if (h.t[v] <= coverEnd) under++;
+                }
+                if (under * 2 < moved) (drop ?? (drop = new List<HidePart>())).Add(p);
+            }
+            return drop;
+        }
+
+        /// <summary>
+        /// 되돌리기가 푸는 셰이프를 뺀 입은 모양 — 걷힌 소맷단의 피부 몫 표본(MatchSkin, 0.1.4-beta1 → docs 10-117).
+        /// 입은 모양(Cache.Entry.Vertices)에서 되돌리기가 되돌리는 켜진 셰이프(ActiveUnhide와 같은 규칙: 이쪽 팔·손을 움직이는 셰이프 중 Spared가 아닌 것)의
+        /// 이동을 모든 정점에서 뺀다 — 숨김 셰이프가 팔뚝 정점을 몇 줄로 모아 둔 몸(Lapwing Body2 lowerArmHide·elbowHide)도 정점이 원래 자리(t·둘레)에서 웨이트를 낸다.
+        /// 숨김이 아닌 켜진 셰이프(소매 밖 손톱·손 크기, 이 팔을 안 움직이는 셰이프)는 입은 모양 그대로 남는다. 되돌릴 숨김이 없으면 입은 모양 배열 그대로(읽기만)
+        /// </summary>
+        internal static Vector3[] UnhiddenVertices(SkinnedMeshRenderer body, Animator animator, bool left, float coverEnd, Cache cache)
+        {
+            var en = cache.Get(body);
+            var worn = en.Vertices;
+            var h = ActiveHide(body, animator, left, cache);
+            if (h == null || h.none || h.parts.Count == 0) return worn;
+            var drop = Spared(h, coverEnd);
+            Vector3[] v = null;
+            foreach (var p in h.parts)
+            {
+                if (drop != null && drop.Contains(p)) continue;
+                if (v == null) v = (Vector3[])worn.Clone();
+                for (int i = 0; i < v.Length && i < p.delta.Length; i++) v[i] -= p.delta[i];
+            }
+            return v ?? worn;
         }
 
         /// <summary>
